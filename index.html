@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Collage Dadaísta</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <header>
+        <h1 class="newspaper-title">CREA TU COLLAGE!!!!</h1>
+        
+    </header>
+    <div class="main-content">
+        <div id="editor"></div>
+        <canvas id="canvas"></canvas>
+        <div id="sidebar">
+            <h2>Herramientas</h2>
+            <input type="file" id="upload" accept="image/*" multiple>
+            <button id="setBg">Usar como fondo</button>
+            <button id="addText">Agregar texto</button>
+            <input type="color" id="textColor" value="#000000">
+            <button id="deleteSelected">Eliminar seleccionado</button>
+
+            <h2>Capas</h2>
+            <div id="layers"></div>
+            <button id="bringFront">Al frente</button>
+            <button id="sendBack">Atrás</button>
+            <button id="sendBottom">Al fondo</button>
+            <button id="downloadBtn">Descargar</button>
+            <!-- Agrega este botón -->
+            <button id="resetCanvas">Reiniciar lienzo</button>
+        </div>
+    </div>
+
+    <script>
+        const editor = document.getElementById("editor");
+        const upload = document.getElementById("upload");
+        const layers = document.getElementById("layers");
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+        let selected = null;
+        let offsetX, offsetY;
+        let resizing = false;
+
+        // Actualizar lista de capas
+        function updateLayers() {
+            layers.innerHTML = "";
+            [...editor.children].forEach((item, index) => {
+                const div = document.createElement("div");
+                div.textContent = item.dataset.name || "Elemento " + (index + 1);
+                div.style.cursor = "pointer";
+                div.onclick = () => selectItem(item);
+                layers.appendChild(div);
+            });
+        }
+
+        function selectItem(item) {
+            if (selected) selected.classList.remove("selected");
+            selected = item;
+            selected.classList.add("selected");
+        }
+
+        upload.addEventListener("change", (e) => {
+            [...e.target.files].forEach(file => {
+                const img = new Image();
+                img.src = URL.createObjectURL(file);
+                img.onload = () => {
+                    const wrapper = document.createElement("div");
+                    wrapper.classList.add("item");
+                    wrapper.dataset.name = file.name;
+                    wrapper.dataset.rotation = "0";
+                    wrapper.style.left = "100px";
+                    wrapper.style.top = "100px";
+                    wrapper.style.width = img.width / 4 + "px";
+                    wrapper.style.height = img.height / 4 + "px";
+
+                    wrapper.appendChild(img);
+                    img.style.width = "100%";
+                    img.style.height = "100%";
+
+                    const handle = document.createElement("div");
+                    handle.classList.add("resize-handle");
+                    wrapper.appendChild(handle);
+
+                    editor.appendChild(wrapper);
+                    updateLayers();
+
+                    function startMove(ev) {
+                        if (ev.target === handle) return;
+                        ev.preventDefault();
+                        selectItem(wrapper);
+                        offsetX = ev.clientX - wrapper.offsetLeft;
+                        offsetY = ev.clientY - wrapper.offsetTop;
+                    }
+
+                    wrapper.addEventListener("mousedown", startMove);
+                    img.addEventListener("mousedown", startMove);
+
+                    handle.addEventListener("mousedown", (ev) => {
+                        ev.stopPropagation();
+                        selectItem(wrapper);
+                        resizing = true;
+                    });
+                };
+            });
+        });
+
+        document.getElementById("addText").addEventListener("click", () => {
+            const wrapper = document.createElement("div");
+            wrapper.classList.add("item");
+            wrapper.dataset.name = "Texto";
+            wrapper.style.left = "150px";
+            wrapper.style.top = "150px";
+            wrapper.style.width = "150px";
+            wrapper.style.height = "40px";
+            wrapper.style.color = document.getElementById("textColor").value;
+            wrapper.contentEditable = true;
+            wrapper.textContent = "Escribe aquí";
+
+            editor.appendChild(wrapper);
+            updateLayers();
+
+            wrapper.addEventListener("mousedown", (ev) => {
+                selectItem(wrapper);
+                offsetX = ev.clientX - wrapper.offsetLeft;
+                offsetY = ev.clientY - wrapper.offsetTop;
+            });
+        });
+
+        document.getElementById("textColor").addEventListener("input", (e) => {
+            if (selected && selected.contentEditable === "true") {
+                selected.style.color = e.target.value;
+            }
+        });
+
+        document.addEventListener("mousemove", (ev) => {
+            if (selected && !resizing && ev.buttons) {
+                selected.style.left = ev.clientX - offsetX + "px";
+                selected.style.top = ev.clientY - offsetY + "px";
+            }
+            if (selected && resizing && ev.buttons) {
+                const rect = selected.getBoundingClientRect();
+                selected.style.width = ev.clientX - rect.left + "px";
+                selected.style.height = ev.clientY - rect.top + "px";
+            }
+        });
+
+        document.addEventListener("mouseup", () => {
+            resizing = false;
+        });
+
+        document.getElementById("bringFront").onclick = () => {
+            if (selected) editor.appendChild(selected);
+            updateLayers();
+        };
+        document.getElementById("sendBack").onclick = () => {
+            if (selected) editor.insertBefore(selected, editor.firstChild);
+            updateLayers();
+        };
+        document.getElementById("sendBottom").onclick = () => {
+            if (selected) editor.insertBefore(selected, editor.children[0]);
+            updateLayers();
+        };
+
+        document.getElementById("setBg").onclick = () => {
+            if (selected && selected.querySelector("img")) {
+                editor.style.backgroundImage = `url(${selected.querySelector("img").src})`;
+                editor.style.backgroundSize = "cover";
+                // No eliminar la imagen, solo deseleccionarla
+                selected.classList.remove("selected");
+                selected = null;
+                updateLayers();
+            }
+        };
+
+        document.getElementById("deleteSelected").onclick = () => {
+            if (selected) {
+                editor.removeChild(selected);
+                selected = null;
+                updateLayers();
+            }
+        };
+
+        document.getElementById("resetCanvas").onclick = () => {
+            while (editor.firstChild) {
+                editor.removeChild(editor.firstChild);
+            }
+            editor.style.backgroundImage = "";
+            selected = null;
+            updateLayers();
+        };
+
+        document.getElementById("downloadBtn").onclick = () => {
+            const width = 900;
+            const height = 600;
+            canvas.width = width;
+            canvas.height = height;
+            ctx.clearRect(0, 0, width, height);
+
+            if (editor.style.backgroundImage) {
+                const bg = new Image();
+                bg.src = editor.style.backgroundImage.slice(5, -2);
+                bg.onload = () => {
+                    const canvasRatio = width / height;
+                    const imgRatio = bg.width / bg.height;
+                    let drawWidth, drawHeight, offsetX, offsetY;
+
+                    if (imgRatio > canvasRatio) {
+                        drawHeight = height;
+                        drawWidth = bg.width * (height / bg.height);
+                        offsetX = -(drawWidth - width) / 2;
+                        offsetY = 0;
+                    } else {
+                        drawWidth = width;
+                        drawHeight = bg.height * (width / bg.width);
+                        offsetX = 0;
+                        offsetY = -(drawHeight - height) / 2;
+                    }
+
+                    ctx.drawImage(bg, offsetX, offsetY, drawWidth, drawHeight);
+                    drawItems();
+                };
+            } else {
+                drawItems();
+            }
+
+            function drawItems() {
+                [...editor.children].forEach(item => {
+                    if (item.querySelector("img")) {
+                        const img = item.querySelector("img");
+                        ctx.drawImage(
+                            img,
+                            parseInt(item.style.left),
+                            parseInt(item.style.top),
+                            parseInt(item.style.width),
+                            parseInt(item.style.height)
+                        );
+                    } else {
+                        ctx.fillStyle = item.style.color || "#000";
+                        ctx.font = "20px Arial";
+                        ctx.fillText(
+                            item.textContent,
+                            parseInt(item.style.left),
+                            parseInt(item.style.top) + 20
+                        );
+                    }
+                });
+
+                const link = document.createElement("a");
+                link.download = "collage_dadaista.png";
+                link.href = canvas.toDataURL();
+                link.click();
+            }
+        };
+    </script>
+
+    <footer>
+        <p style="font-family: 'Courier New', monospace; font-size: 14px; transform: rotate(1deg);">
+            Made by peuiale.
+        </p>
+    </footer>
+</body>
+
+</html>
