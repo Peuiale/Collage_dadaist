@@ -29,7 +29,6 @@
             <button id="sendBack">Atrás</button>
             <button id="sendBottom">Al fondo</button>
             <button id="downloadBtn">Descargar</button>
-            <!-- Agrega este botón -->
             <button id="resetCanvas">Reiniciar lienzo</button>
         </div>
     </div>
@@ -44,7 +43,7 @@
         let offsetX, offsetY;
         let resizing = false;
 
-        // Actualizar lista de capas
+        
         function updateLayers() {
             layers.innerHTML = "";
             [...editor.children].forEach((item, index) => {
